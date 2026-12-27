@@ -5,15 +5,27 @@ const setText=(el,v)=>{if(el&&el.textContent!==String(v))el.textContent=String(v
 const setVal=(el,v)=>{if(el&&document.activeElement!==el&&el.value!==String(v))el.value=String(v)};
 const roomDoc=document.documentElement;
 export function initImmersive(){
- const scene=$('.scene-card'),enter=$('#immersive-enter'),exit=$('#immersive-exit'),viewport=$('#viewport');if(!scene||!enter||!exit)return;
- let immersed=false,native=false,prior=null;
+ const scene=$('.scene-card'),screenIcon=$('#immersive-enter'),screenButton=$('#screen-fullscreen-enter'),webButton=$('#web-fullscreen-enter'),exit=$('#immersive-exit'),note=$('#fullscreen-mode-note');if(!scene||!screenIcon||!exit)return;
+ let immersed=false,native=false,prior=null,kind='off',seq=0;
  const siblings=[$('.top'),$('.panel'),$('.app footer')].filter(Boolean);
- function show(on){immersed=on;roomDoc.classList.toggle('immersive',on);roomDoc.dataset.immersive=on?'true':'false';enter.setAttribute('aria-pressed',String(on));exit.hidden=!on;siblings.forEach(e=>{if('inert'in e)e.inert=on;});}
- async function close(){if(!immersed)return;show(false);if(document.fullscreenElement===scene&&document.exitFullscreen){try{await document.exitFullscreen()}catch{}}native=false;roomDoc.dataset.fullscreen='off';(prior?.isConnected?prior:enter).focus({preventScroll:true});}
- async function open(){if(immersed)return;prior=document.activeElement;show(true);roomDoc.dataset.fullscreen='css';exit.focus({preventScroll:true});if(scene.requestFullscreen&&document.fullscreenEnabled){try{await scene.requestFullscreen();if(immersed){native=true;roomDoc.dataset.fullscreen='native'}else if(document.fullscreenElement===scene)await document.exitFullscreen();}catch{/* CSS provides exactly the same clean view. */}}}
- enter.addEventListener('click',open);exit.addEventListener('click',close);
+ function show(on){immersed=on;roomDoc.classList.toggle('immersive',on);roomDoc.dataset.immersive=on?'true':'false';for(const b of [screenIcon,screenButton])b?.setAttribute('aria-pressed',String(on&&kind==='screen'));webButton?.setAttribute('aria-pressed',String(on&&kind==='web'));exit.hidden=!on;siblings.forEach(e=>{if('inert'in e)e.inert=on;});if(!on&&note){note.hidden=true;note.textContent='';}}
+ function fallback(){roomDoc.dataset.fullscreen='screen-fallback';if(note){note.textContent='屏幕全屏不可用，已改用网页全屏';note.hidden=false;}exit.title='退出网页回退全屏（Esc）';}
+ async function close(){
+  if(!immersed)return;seq++;show(false);kind='off';native=false;roomDoc.dataset.fullscreen='off';
+  if(document.fullscreenElement===scene&&document.exitFullscreen){try{await document.exitFullscreen()}catch{}}
+  (prior?.isConnected?prior:screenIcon).focus({preventScroll:true});
+ }
+ async function open(which){
+  if(immersed||roomDoc.classList.contains('toy-open'))return;const token=++seq;kind=which;prior=document.activeElement;native=false;show(true);exit.focus({preventScroll:true});
+  if(which==='web'){roomDoc.dataset.fullscreen='web';exit.title='退出网页全屏（Esc）';return;} // Never call native Fullscreen API in the explicit webpage mode.
+  roomDoc.dataset.fullscreen='screen-pending';exit.title='退出屏幕全屏（Esc）';
+  if(!scene.requestFullscreen||!document.fullscreenEnabled){fallback();return;}
+  try{await scene.requestFullscreen();if(immersed&&token===seq&&document.fullscreenElement===scene){native=true;roomDoc.dataset.fullscreen='native';}else if(document.fullscreenElement===scene){await document.exitFullscreen();}else if(immersed&&token===seq){fallback();}}
+  catch{if(immersed&&token===seq)fallback();}
+ }
+ screenIcon.addEventListener('click',()=>open('screen'));screenButton?.addEventListener('click',()=>open('screen'));webButton?.addEventListener('click',()=>open('web'));exit.addEventListener('click',close);
  document.addEventListener('fullscreenchange',()=>{if(native&&document.fullscreenElement!==scene){native=false;if(immersed)close();}});
- document.addEventListener('keydown',e=>{if(e.key==='Escape'&&immersed){e.preventDefault();close();return}if(e.key.toLowerCase()==='f'&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!['INPUT','TEXTAREA','SELECT','BUTTON','A'].includes(e.target?.tagName)){e.preventDefault();(immersed?close:open)()}});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&immersed){e.preventDefault();close();return}if(roomDoc.classList.contains('toy-open'))return;if(e.key.toLowerCase()==='f'&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!['INPUT','TEXTAREA','SELECT','BUTTON','A'].includes(e.target?.tagName)){e.preventDefault();if(immersed)close();else open(e.shiftKey?'web':'screen')}});
  show(false);roomDoc.dataset.fullscreen='off';
 }
 export function initCompanion(api){
