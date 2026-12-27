@@ -42,17 +42,17 @@ function tileMaterial(renderer){
  const W=1024,H=1024,NX=8,NY=6;
  const cv=makeCanvas(W,H),r=makeCanvas(W,H),b=makeCanvas(W,H),c=cv.getContext('2d'),cr=r.getContext('2d'),cb=b.getContext('2d'),ci=c.createImageData(W,H),ri=cr.createImageData(W,H),bi=cb.createImageData(W,H);
  for(let y=0,i=0;y<H;y++)for(let x=0;x<W;x++,i+=4){
-  let tx=x/W*NX,ty=y/H*NY,ix=Math.floor(tx),iy=Math.floor(ty),u=tx-ix,v=ty-iy,e=Math.min(u,1-u,v,1-v),grout=e<.012,bevel=e<.025;
+  let tx=x/W*NX,ty=y/H*NY,ix=Math.floor(tx),iy=Math.floor(ty),u=tx-ix,v=ty-iy,e=Math.min(u,1-u,v,1-v),grout=e<.007,bevel=e<.016;
   const macro=(vnoise(x/34,y/37)-.5)*8+(vnoise(x/11,y/11)-.5)*3+(hash(ix+20,iy+12)-.5)*6;
   const speck=(hash(x,y)-.5)*1.2;
-  const dark=bevel?3.5*(1-e/.025):0;
-  let col=grout?[171,159,139]:[204+macro+speck-dark,195+macro+speck-dark,177+macro+speck-dark];
+  const dark=bevel?2.1*(1-e/.016):0;
+  let col=grout?[193,183,166]:[211+macro+speck-dark,203+macro+speck-dark,187+macro+speck-dark];
   ci.data[i]=col[0];ci.data[i+1]=col[1];ci.data[i+2]=col[2];ci.data[i+3]=255;
-  const rough=grout?244:clamp(119+macro*2+(hash(x,y)-.5)*4+(bevel?14:0));ri.data[i]=ri.data[i+1]=ri.data[i+2]=rough;ri.data[i+3]=255;
-  const height=grout?96:bevel?140+Math.min(1,(e-.012)/.013)*35:179+macro*.25;bi.data[i]=bi.data[i+1]=bi.data[i+2]=height;bi.data[i+3]=255
+  const rough=grout?224:clamp(102+macro*2+(hash(x,y)-.5)*4+(bevel?14:0));ri.data[i]=ri.data[i+1]=ri.data[i+2]=rough;ri.data[i+3]=255;
+  const height=grout?140:bevel?157+Math.min(1,(e-.007)/.009)*19:179+macro*.25;bi.data[i]=bi.data[i+1]=bi.data[i+2]=height;bi.data[i+3]=255
  }
  c.putImageData(ci,0,0);cr.putImageData(ri,0,0);cb.putImageData(bi,0,0);
- return new THREE.MeshStandardMaterial({map:texture(cv,true,[1,1],renderer),roughness:.52,roughnessMap:texture(r,false,[1,1],renderer),bumpMap:texture(b,false,[1,1],renderer),bumpScale:.009,metalness:0,envMapIntensity:.98})
+ return new THREE.MeshStandardMaterial({map:texture(cv,true,[1,1],renderer),roughness:.48,roughnessMap:texture(r,false,[1,1],renderer),bumpMap:texture(b,false,[1,1],renderer),bumpScale:.004,metalness:0,envMapIntensity:1.06})
 }
 function clothPattern(renderer) {
  const cv=makeCanvas(1024,1024),c=cv.getContext('2d');c.fillStyle='#e0d7c6';c.fillRect(0,0,1024,1024);

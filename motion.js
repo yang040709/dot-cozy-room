@@ -37,19 +37,21 @@ export const PLACES={
  waitingLounge:{x:-2.35,z:1.06,yaw:-Math.PI/2,pose:'stand'},
  idle:{x:-3.76,z:-2.03,yaw:Math.PI/2,pose:'sit',anchor:[-3.98,-1.10],hip:.77,lift:1.26,seat:'spare'},
  idleLounge:{x:-3.16,z:1.97,yaw:Math.PI/2,pose:'sit',anchor:[-2.40,1.07],hip:.72,lift:1.24,seat:'sofa'},
- sleep:{x:3.30,z:-1.83,yaw:0,pose:'lie',anchor:[3.30,.91],hip:.348,seat:'bed'}
+ sleep:{x:3.30,z:-1.72,yaw:0,pose:'lie',anchor:[3.30,.91],hip:.348,seat:'bed'}
 };
 export function getPlace(state,lounge=false){return PLACES[state==='idle'&&lounge?'idleLounge':state==='waiting'&&lounge?'waitingLounge':state]||PLACES.welcome}
 export function approach(p){return p.anchor?p.anchor.slice():[p.x,p.z]}
 const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
-export function planFloor(start,end,lounge=false){
+export function planFloor(start,end,lounge=false,extraBlocked=null,extraSweep=null){
+ const denied=(x,z)=>blocked(x,z,lounge)||!!extraBlocked?.(x,z);const seg=(a,b)=>{if(!clearSegment(a,b,lounge)||extraSweep?.(a[0],a[1],b[0],b[1]))return false;if(extraBlocked){const n=Math.max(1,Math.ceil(dist(a,b)/.04));for(let i=0;i<=n;i++){const t=i/n;if(extraBlocked(mix(a[0],b[0],t),mix(a[1],b[1],t)))return false;}}return true;};
+ if(denied(...start)||denied(...end))return null;
  if(dist(start,end)<.03)return [];
- if(clearSegment(start,end,lounge))return [end.slice()];
+ if(seg(start,end))return [end.slice()];
  const [x0,x1,z0,z1]=LIMIT,nx=Math.floor((x1-x0)/STEP)+1,nz=Math.floor((z1-z0)/STEP)+1,N=nx*nz;
  const point=i=>[x0+(i%nx)*STEP,z0+Math.floor(i/nx)*STEP],free=new Uint8Array(N);
- for(let i=0;i<N;i++){const p=point(i);free[i]=!blocked(p[0],p[1],lounge);}
+ for(let i=0;i<N;i++){const p=point(i);free[i]=!denied(p[0],p[1]);}
  function near(p){
-  let best=-1,bd=Infinity;for(let i=0;i<N;i++){if(!free[i])continue;const q=point(i),d=dist(p,q);if(d<bd&&clearSegment(p,q,lounge)){best=i;bd=d;}}
+  let best=-1,bd=Infinity;for(let i=0;i<N;i++){if(!free[i])continue;const q=point(i),d=dist(p,q);if(d<bd&&seg(p,q)){best=i;bd=d;}}
   return best;
  }
  const startI=near(start),endI=near(end);if(startI<0||endI<0)return null;
@@ -59,12 +61,12 @@ export function planFloor(start,end,lounge=false){
   let best=0,bestF=Infinity;for(let j=0;j<open.length;j++){const i=open[j],f=G[i]+dist(point(i),end);if(f<bestF){bestF=f;best=j;}}
   const cur=open.splice(best,1)[0];if(done[cur])continue;done[cur]=1;if(cur===endI)break;
   const cx=cur%nx,cz=Math.floor(cur/nx),cp=point(cur);
-  for(const [dx,dz] of offsets){const x=cx+dx,z=cz+dz;if(x<0||x>=nx||z<0||z>=nz)continue;const next=z*nx+x;if(done[next]||!free[next])continue;const np=point(next);if(!clearSegment(cp,np,lounge))continue;const v=G[cur]+dist(cp,np);if(v+.0001<G[next]){G[next]=v;prev[next]=cur;open.push(next);}}
+  for(const [dx,dz] of offsets){const x=cx+dx,z=cz+dz;if(x<0||x>=nx||z<0||z>=nz)continue;const next=z*nx+x;if(done[next]||!free[next])continue;const np=point(next);if(!seg(cp,np))continue;const v=G[cur]+dist(cp,np);if(v+.0001<G[next]){G[next]=v;prev[next]=cur;open.push(next);}}
  }
  if(!Number.isFinite(G[endI]))return null;
  const route=[];let step=endI;while(step!==-1){route.push(point(step));if(step===startI)break;step=prev[step];}route.reverse();route.push(end.slice());
  // Greedy straight-segment simplification keeps actual walking smooth, without cutting furniture corners.
- const output=[];let p=start,k=0;while(k<route.length){let j=route.length-1;while(j>k&&!clearSegment(p,route[j],lounge))j--;if(!clearSegment(p,route[j],lounge))return null;output.push(route[j]);p=route[j];k=j+1;}
+ const output=[];let p=start,k=0;while(k<route.length){let j=route.length-1;while(j>k&&!seg(p,route[j]))j--;if(!seg(p,route[j]))return null;output.push(route[j]);p=route[j];k=j+1;}
  return output;
 }
 export const smooth01=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)};

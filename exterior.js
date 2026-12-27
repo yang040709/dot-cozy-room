@@ -28,14 +28,42 @@ export function createExterior(renderer){
  // Vegetation lower than the sill: small distinct canopies without people or identifying details.
  for(let i=0;i<15;i++){const z=-5.6+i*.80,xx=-8.18-.35*rnd(i+31),y=-1.78+.30*rnd(i+50);box(bark,xx,y-.40,z,.08,.90,.08);for(let k=0;k<3;k++)instance(sphereGeo,(i+k)%3?green:green2,xx+.22*(rnd(i*7+k)-.5),y+.24+k*.10,z+.32*(rnd(i*11+k)-.5),.38+.18*rnd(i+k+13),.48+.12*rnd(i+k+18),.43+.16*rnd(i+k+29));}
  // A generic left-side exterior wall and small compressor, not a reproduction of a specific address.
- box(creme,-5.92,1.28,-3.45,2.08,3.55,.26);box(acmat,-5.54,.83,-2.93,.50,.65,.87);box(shadow,-5.275,.86,-2.93,.027,.52,.74);const ringGeo=new THREE.TorusGeometry(.208,.009,6,36);for(let k=0;k<5;k++)instance(ringGeo,frame,-5.251,.86,-2.93,1-k*.14,1-k*.14,1,Math.PI/2);for(let k=0;k<7;k++)box(frame,-5.24,.86-.20+k*.066,-2.93,.018,.012,.40);box(acmat,-5.49,.472,-2.93,.58,.077,.93);
+ box(creme,-5.92,1.28,3.45,2.08,3.55,.26);box(acmat,-5.54,.83,2.93,.50,.65,.87);box(shadow,-5.275,.86,2.93,.027,.52,.74);const ringGeo=new THREE.TorusGeometry(.208,.009,6,36);for(let k=0;k<5;k++)instance(ringGeo,frame,-5.251,.86,2.93,1-k*.14,1-k*.14,1,Math.PI/2);for(let k=0;k<7;k++)box(frame,-5.24,.86-.20+k*.066,2.93,.018,.012,.40);box(acmat,-5.49,.472,2.93,.58,.077,.93);
  const skyMat=new THREE.MeshBasicMaterial({map:skyTexture(renderer),color:'#d1e2e7',toneMapped:false,side:THREE.DoubleSide}),sky=new THREE.Mesh(new THREE.PlaneGeometry(40,22),skyMat);sky.position.set(-27,7,0);sky.rotation.y=Math.PI/2;g.add(sky);
  for(const {geo,ma,items} of batches.values()){const mesh=new THREE.InstancedMesh(geo,ma,items.length);for(let i=0;i<items.length;i++)mesh.setMatrixAt(i,items[i]);mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();mesh.castShadow=false;mesh.receiveShadow=false;g.add(mesh)}
- const previewScene=new THREE.Scene();previewScene.background=new THREE.Color('#cfdae0');const copy=g.clone(true);previewScene.add(copy);const ambient=new THREE.HemisphereLight('#dce7eb','#96927e',.65);previewScene.add(ambient);const sun=new THREE.DirectionalLight('#fff0d6',2.1);sun.position.set(-8,6,1);previewScene.add(sun);const aperture={x:-4.838,cy:.70+.88*1.385,width:4.42*1.41,height:2.53*.88,d:6};const previewCamera=new THREE.OrthographicCamera(-aperture.width/2,aperture.width/2,aperture.height/2,-aperture.height/2,.05,65);previewCamera.position.set(aperture.x+aperture.d,aperture.cy,0);previewCamera.lookAt(-12,aperture.cy,0);const smallScreen=matchMedia('(max-width:760px)').matches;const previewWidth=smallScreen?768:1024;const rt=new THREE.WebGLRenderTarget(previewWidth,Math.round(previewWidth/2.74),{depthBuffer:true,stencilBuffer:false});rt.texture.colorSpace=THREE.SRGBColorSpace;const previewMaterial=new THREE.MeshBasicMaterial({map:rt.texture,toneMapped:false,color:0xffffff});let key='',lastPreview=0,projectionKey='0|0';
+ const previewScene=new THREE.Scene();previewScene.background=new THREE.Color('#cfdae0');const copy=g.clone(true);previewScene.add(copy);const ambient=new THREE.HemisphereLight('#dce7eb','#96927e',.65);previewScene.add(ambient);const sun=new THREE.DirectionalLight('#fff0d6',2.1);sun.position.set(-8,6,1);previewScene.add(sun);const aperture={x:-4.838,cy:.70+.88*1.385,width:4.42*1.41,height:2.53*.88,d:6};const previewCamera=new THREE.OrthographicCamera(-aperture.width/2,aperture.width/2,aperture.height/2,-aperture.height/2,.05,65);previewCamera.position.set(aperture.x+aperture.d,aperture.cy,0);previewCamera.lookAt(-12,aperture.cy,0);const smallScreen=matchMedia('(max-width:760px)').matches;const guard=1.10,previewWidth=Math.ceil((smallScreen?768:1024)*guard),previewHeight=Math.round(previewWidth/2.74);const rt=new THREE.WebGLRenderTarget(previewWidth,previewHeight,{depthBuffer:true,stencilBuffer:false});rt.depthTexture=new THREE.DepthTexture(previewWidth,previewHeight,THREE.UnsignedIntType);rt.texture.colorSpace=THREE.SRGBColorSpace;const previewMaterial=new THREE.MeshBasicMaterial({map:rt.texture,toneMapped:false,color:0xffffff});let key='',lastPreview=0,projectionKey='0|0',wantedX=0,wantedY=0,anchorX=0,anchorY=0,priorX=NaN,priorY=NaN,lastMotion=0;
+ // The exact high-resolution color+depth keyframe stays cached. Between expensive
+ // keyframes, reproject every room frame using orthographic depth. Sky and roofs
+ // do not move at the same rate. No uploads, extra draw calls, or location data.
+ const deltaUv={value:new THREE.Vector2(0,0)};
+ previewMaterial.onBeforeCompile=(shader)=>{
+  shader.uniforms.portalDepth={value:rt.depthTexture};shader.uniforms.portalDelta=deltaUv;
+  shader.fragmentShader=shader.fragmentShader.replace('#include <common>', `#include <common>
+    uniform sampler2D portalDepth;uniform vec2 portalDelta;
+    vec2 portalReproject(vec2 viewUV){
+     vec2 p=vec2(0.5)+(viewUV-0.5)/1.10;
+     if(dot(abs(portalDelta),vec2(1.0))<0.00000015) return p;
+     vec2 q=p;for(int i=0;i<3;i++){
+      float z=clamp(texture2D(portalDepth,q).r*64.95+0.05-6.0,0.0,31.0);
+      q=clamp(p+portalDelta*z,vec2(0.001),vec2(0.999));
+     }
+     return q;
+    }`).replace('#include <map_fragment>',`#ifdef USE_MAP
+    diffuseColor*=texture2D(map,portalReproject(vMapUv));
+    #endif`);
+ };
+ previewMaterial.customProgramCacheKey=()=> 'dot-ortho-window-depth-parallax-v1';
+
  // The cutaway camera is orthographic. Project exterior points along the
  // current orbit viewing rays onto the physical aperture plane. This is a
  // genuine off-axis/sheared orthographic portal render, not a fixed photo.
- function portalProjection(direction){let kx=0,ky=0;if(direction&&direction.x<-.12){kx=THREE.MathUtils.clamp(direction.z/(-direction.x),-2.6,2.6);ky=THREE.MathUtils.clamp(direction.y/(-direction.x),-2.6,2.6);}kx=Math.round(kx*28)/28;ky=Math.round(ky*28)/28;const {width:w,height:h,d}=aperture,n=.05,f=65;previewCamera.projectionMatrix.set(2/w,0,-2*kx/w,-2*kx*d/w,0,2/h,2*ky/h,2*ky*d/h,0,0,-2/(f-n),-(f+n)/(f-n),0,0,0,1);previewCamera.projectionMatrixInverse.copy(previewCamera.projectionMatrix).invert();return kx+'|'+ky;}
- function update(p,weather,minute,inWorld,forcePreview,orbitDirection){skyMat.color.copy(p.sky);previewScene.background.copy(p.sky);ambient.intensity=Math.max(.075,p.hemi*2.3+p.diffuse*.075);sun.intensity=p.direct*.78;sun.color.copy(p.sun);sun.position.set(...p.sunPos);g.visible=inWorld;const projection=portalProjection(orbitDirection);projectionKey=projection;const lightMode=renderer.getPixelRatio()<.93,next=weather+'|'+minute+'|'+projection;if(!inWorld&&key!==next&&(!key||forcePreview||performance.now()-lastPreview>(lightMode?300:175))){lastPreview=performance.now();const old=renderer.getRenderTarget(),oldShadow=renderer.shadowMap.needsUpdate;renderer.setRenderTarget(rt);renderer.clear();renderer.render(previewScene,previewCamera);renderer.setRenderTarget(old);renderer.shadowMap.needsUpdate=oldShadow;key=next;}}
+ function portalProjection(direction){let kx=0,ky=0;if(direction&&direction.x<-.12){kx=THREE.MathUtils.clamp(direction.z/(-direction.x),-2.6,2.6);ky=THREE.MathUtils.clamp(direction.y/(-direction.x),-2.6,2.6);}wantedX=kx;wantedY=ky;const w=aperture.width*guard,h=aperture.height*guard,d=aperture.d,n=.05,f=65;previewCamera.projectionMatrix.set(2/w,0,-2*kx/w,-2*kx*d/w,0,2/h,2*ky/h,2*ky*d/h,0,0,-2/(f-n),-(f+n)/(f-n),0,0,0,1);previewCamera.projectionMatrixInverse.copy(previewCamera.projectionMatrix).invert();return kx.toFixed(4)+'|'+ky.toFixed(4);}
+ function update(p,weather,minute,inWorld,forcePreview,orbitDirection){skyMat.color.copy(p.sky);previewScene.background.copy(p.sky);for(const m of mats.values()){m.emissive.copy(m.color);if(m.map)m.emissiveMap=m.map;m.emissiveIntensity=Math.min(.16,p.diffuse*.016);} ambient.intensity=Math.max(.075,p.hemi*2.3+p.diffuse*.075);sun.intensity=p.direct*.78;sun.color.copy(p.sun);sun.position.set(...p.sunPos);g.visible=inWorld;const projection=portalProjection(orbitDirection);projectionKey=projection;const lightMode=renderer.getPixelRatio()<.93,next=weather+'|'+minute;const now=performance.now(),dx=wantedX-anchorX,dy=wantedY-anchorY,shift=Math.max(Math.abs(dx),Math.abs(dy)),changed=shift>0.00015;
+   if(Math.abs(wantedX-priorX)+Math.abs(wantedY-priorY)>.00005||!Number.isFinite(priorX))lastMotion=now;
+   priorX=wantedX;priorY=wantedY;
+   const elapsed=now-lastPreview,settled=now-lastMotion>85;
+   if(!inWorld&&(!key||forcePreview||key!==next||(changed&&(settled||elapsed>(lightMode?300:175)||shift>.11&&elapsed>92)))){
+     lastPreview=now;anchorX=wantedX;anchorY=wantedY;deltaUv.value.set(0,0);const old=renderer.getRenderTarget(),oldShadow=renderer.shadowMap.needsUpdate;renderer.setRenderTarget(rt);renderer.clear();renderer.render(previewScene,previewCamera);renderer.setRenderTarget(old);renderer.shadowMap.needsUpdate=oldShadow;key=next;
+   }else if(!inWorld){deltaUv.value.set(-dx/(aperture.width*guard),dy/(aperture.height*guard));}}
  return {g,previewMaterial,update,get projectionKey(){return projectionKey},stats:{batches:batches.size,instances:[...batches.values()].reduce((a,b)=>a+b.items.length,0)}};
 }
