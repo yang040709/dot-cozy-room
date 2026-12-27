@@ -59,17 +59,21 @@ export function mountObjectExtra(container,kind,api={}){
  const guest=api.guest===true, section=el('section','oe oe-'+kind);section.dataset.objectExtra=kind;
  const alive=el('span','oe-vh');alive.setAttribute('role','status');alive.setAttribute('aria-live','polite');
  const content=el('div','oe-surface');section.append(content,alive);container.append(section);
- let disposed=false,drawerOpen=false,tick=null;
+ let disposed=false,drawerOpen=false,tick=null,gameSession=null,gameVersion=0;
+ const stopGame=()=>{++gameVersion;gameSession?.dispose();gameSession=null;};
  const announce=s=>{alive.textContent=s};
  const clean=()=>{if(tick!==null){clearInterval(tick);tick=null}};
  const exit=()=>{if(api.close)api.close();else dispose()};
- function dispose(){if(disposed)return;disposed=true;clean();if(drawerOpen){drawerOpen=false;api.onDrawer?.(false)}section.remove();}
+ function dispose(){if(disposed)return;disposed=true;stopGame();clean();if(drawerOpen){drawerOpen=false;api.onDrawer?.(false)}section.remove();}
  const header=(a,b)=>{const h=el('div','oe-kicker');h.append(el('span','',a),el('span','',b));return h};
  if(kind==='desktop'){
   const db=storage('tasks',guest),raw=db.load();let seq=0;
   let tasks=Array.isArray(raw)?raw.filter(r=>r&&typeof r.label==='string'&&r.label.trim()).slice(0,40).map(r=>({id:++seq,label:r.label.slice(0,96),done:r.done===true})):[];
   let active=null,minimized=false,maximized=false,filter='all',editing=0,launcherOpen=false,clockOpen=false;
+  const apps=['list','focus','notebook','mines','2048'];
   const iconPaths={
+   mines:'<path d="M3 19h18M6 18V5l11 3-11 4" stroke="#2f6762" stroke-width="1.6" fill="none"/><path d="m7 6 8 2-8 3" fill="#ffa16d" stroke="none"/>',
+   '2048':'<rect x="3" y="3" width="18" height="18" rx="4" stroke="#af6b39" stroke-width="1.4" fill="#ffda9c"/><path d="M7 9c1-3 6-2 5 1-.2 1-1.7 2.6-4.6 5h5m1.5-4h4m-2-2v4" stroke="#77472d" stroke-width="1.6" fill="none"/>',
    list:'<path d="M7 6.5h11M7 12h11M7 17.5h11" stroke="#526b53" stroke-width="1.65"/><path d="m3 6.3 1.3 1.3 2.1-2.6m-3.4 6.8 1.3 1.3 2.1-2.6m-3.4 6.8 1.3 1.3 2.1-2.6" stroke="#c79842" stroke-width="1.35"/>',
    focus:'<circle cx="12" cy="13" r="7.1" fill="#fff3d8" stroke="#9c6538" stroke-width="1.25"/><path d="M9 3h6m-3 1v2m0 2.8V13l2.6 1.8" stroke="#9c6538" stroke-width="1.55"/>',
    notebook:'<rect x="5.5" y="4" width="13" height="16" rx="1.5" fill="#fcf2dc" stroke="#87694e" stroke-width="1.2"/><path d="M8.7 4v16m2.6-11h4.8m-4.8 3.3h4.8m-4.8 3.3h3.2" stroke="#b58c68" stroke-width="1.2"/><path d="M4 8h3m-3 4h3m-3 4h3" stroke="#594d3b" stroke-width="1.4"/>',
@@ -77,7 +81,7 @@ export function mountObjectExtra(container,kind,api={}){
    start:'<path d="M12 4c4.8 0 7.5 3.2 7.5 8.6 0 3.9-2.4 6.4-7.5 6.4S4.5 16.5 4.5 12.6C4.5 7.2 7.2 4 12 4Z" fill="#fef1dd" stroke="#8a7860" stroke-width="1.15"/><ellipse cx="9.6" cy="12" rx="1" ry="1.45" fill="#675746" stroke="none"/><ellipse cx="14.4" cy="12" rx="1" ry="1.45" fill="#675746" stroke="none"/>'
   };
   function tile(key){const outer=el('span','ddesk-icon ddesk-icon-'+key);const s=svg('');s.innerHTML=iconPaths[key]||'';outer.append(s);return outer;}
-  const labels={list:'任务清单',focus:'陪学钟',notebook:'纸笔记'};
+  const labels={list:'任务清单',focus:'陪学钟',notebook:'纸笔记',mines:'林地扫雷','2048':'灯火 2048'};
   const aliases={list:'TO DO',focus:'FOCUS',notebook:'JOURNAL'};
   const screen=el('div','ddesk');
   const wallpaper=el('div','ddesk-bg');wallpaper.setAttribute('aria-hidden','true');
@@ -114,14 +118,14 @@ export function mountObjectExtra(container,kind,api={}){
   const desktopIcons=el('nav','ddesk-desktopicons');desktopIcons.setAttribute('aria-label','桌面应用');
   const iconButtons={};
   function appButton(kind,style){const b=button(style,'');b.append(tile(kind),el('span','ddesk-applabel',labels[kind]));b.title=labels[kind];b.setAttribute('aria-label',style==='ddesk-dockapp'?'任务栏：'+labels[kind]:labels[kind]);b.onclick=()=>openApp(kind);return b;}
-  for(const key of ['list','focus','notebook']){const b=appButton(key,'ddesk-desktopicon');iconButtons[key]=b;desktopIcons.append(b);}
+  for(const key of apps){const b=appButton(key,'ddesk-desktopicon');iconButtons[key]=b;desktopIcons.append(b);}
   const area=el('div','ddesk-workspace');
   const widget=el('div','ddesk-widget');const widgetTop=el('div','ddesk-widget-top'),week=el('span',''),widgetDay=el('span','ddesk-day'),widgetMonth=el('span','ddesk-month');widgetTop.append(widgetDay,el('div','', '' ));widgetTop.lastChild.append(week,widgetMonth);const widgetStatus=el('div','ddesk-widget-status'),widgetProgress=el('span','ddesk-progress'),widgetText=el('span','');widgetProgress.append(el('i',''));widgetStatus.append(widgetProgress,widgetText);widget.append(widgetTop,widgetStatus);
   const windowEl=el('section','ddesk-window');windowEl.hidden=true;windowEl.setAttribute('aria-label','应用窗口');
   const dock=el('nav','ddesk-dock');dock.setAttribute('aria-label','任务栏');
   const dockStart=button('ddesk-dock-start','');dockStart.append(tile('start'));dockStart.setAttribute('aria-label','应用启动器');dockStart.setAttribute('aria-expanded','false');dockStart.title='应用启动器';
   dock.append(dockStart,el('span','ddesk-separator'));
-  const dockButtons={};for(const key of ['list','focus','notebook']){const b=appButton(key,'ddesk-dockapp');b.onclick=()=>{if(active===key&&!minimized){minimizeApp()}else openApp(key)};dockButtons[key]=b;dock.append(b);}
+  const dockButtons={};for(const key of apps){const b=appButton(key,'ddesk-dockapp');b.onclick=()=>{if(active===key&&!minimized){minimizeApp()}else openApp(key)};dockButtons[key]=b;dock.append(b);}
   const home=button('ddesk-dock-home','');home.append(tile('home'));home.setAttribute('aria-label','回到房间');home.title='回到房间';home.onclick=exit;dock.append(el('span','ddesk-separator'),home);
   const popovers=el('div','ddesk-popovers');
   screen.append(wallpaper,top,desktopIcons,area,widget,dock,popovers);area.append(windowEl);children(content,screen);
@@ -134,12 +138,12 @@ export function mountObjectExtra(container,kind,api={}){
   function syncDock(){for(const key of Object.keys(dockButtons)){const opened=key===active;dockButtons[key].classList.toggle('is-running',opened);dockButtons[key].classList.toggle('is-active',opened&&!minimized);dockButtons[key].setAttribute('aria-pressed',String(opened&&!minimized));}}
   function closePopovers(){launcherOpen=false;clockOpen=false;popovers.replaceChildren();brand.setAttribute('aria-expanded','false');dockStart.setAttribute('aria-expanded','false');timeBtn.setAttribute('aria-expanded','false');}
   function minimizeApp(){minimized=true;windowEl.hidden=true;screen.classList.remove('ddesk-max');syncDock();safeFocus(dockButtons[active]);}
-  function closeApp(){const prev=active;active=null;minimized=false;editing=0;maximized=false;windowEl.hidden=true;screen.classList.remove('ddesk-max');windowEl.replaceChildren();syncDock();safeFocus(dockButtons[prev]);}
-  function openApp(kind){if(!labels[kind])return;closePopovers();if(active!==kind){active=kind;maximized=false;filter='all';editing=0;}minimized=false;renderWindow(true);}
+  function closeApp(){stopGame();const prev=active;active=null;minimized=false;editing=0;maximized=false;windowEl.hidden=true;screen.classList.remove('ddesk-max');windowEl.replaceChildren();syncDock();safeFocus(dockButtons[prev]);}
+  function openApp(kind){if(!labels[kind])return;closePopovers();if(active===kind&&['mines','2048'].includes(kind)&&windowEl.dataset.app===kind){minimized=false;windowEl.hidden=false;screen.classList.toggle('ddesk-max',maximized);syncDock();safeFocus(windowEl.querySelector('.ddesk-gamehost button')||windowEl.querySelector('button'));return;}if(active!==kind){stopGame();active=kind;maximized=['mines','2048'].includes(kind);filter='all';editing=0;}minimized=false;renderWindow(true);}
   function toggleMax(){maximized=!maximized;screen.classList.toggle('ddesk-max',maximized);const b=windowEl.querySelector('[data-window-action=max]');if(b){b.setAttribute('aria-label',maximized?'还原窗口':'最大化窗口');b.title=maximized?'还原窗口':'最大化窗口';b.textContent=maximized?'❐':'□';} }
   function showLauncher(){const toggle=!launcherOpen;closePopovers();if(!toggle){safeFocus(dockStart);return;}launcherOpen=true;brand.setAttribute('aria-expanded','true');dockStart.setAttribute('aria-expanded','true');
    const menu=el('div','ddesk-launcher'),caption=el('div','ddesk-launcher-cap');caption.append(tile('start'),el('div','', '应用程序'));menu.append(caption);
-   for(const key of ['list','focus','notebook']){const b=appButton(key,'ddesk-launch-item');menu.append(b);}
+   for(const key of apps){const b=appButton(key,'ddesk-launch-item');menu.append(b);}
    const back=button('ddesk-launch-item','回到房间');back.prepend(tile('home'));back.onclick=exit;menu.append(back);popovers.append(menu);safeFocus(menu.querySelector('button'));
   }
   brand.onclick=showLauncher;dockStart.onclick=showLauncher;
@@ -156,7 +160,7 @@ export function mountObjectExtra(container,kind,api={}){
    for(const [k,label,txt,fn] of [['min','最小化窗口','−',minimizeApp],['max',maximized?'还原窗口':'最大化窗口',maximized?'❐':'□',toggleMax],['close','关闭应用窗口','×',closeApp]]){
     const b=el('button','ddesk-wincontrol ddesk-win-'+k,txt);b.type='button';b.dataset.windowAction=k;b.setAttribute('aria-label',label);b.title=label;b.onclick=fn;controls.append(b);
    }chrome.append(title,controls);const body=el('div','ddesk-windowbody');windowEl.replaceChildren(chrome,body);
-   if(active==='list')renderTasks(body);else renderLaunch(body,active);
+   if(active==='list')renderTasks(body);else if(active==='mines'||active==='2048'){const kind=active,v=++gameVersion;body.classList.add('ddesk-gamehost');body.textContent='正在打开游戏…';import('./room-games.js').then(({mountRoomGame})=>{if(disposed||v!==gameVersion||active!==kind||!body.isConnected)return;body.replaceChildren();gameSession=mountRoomGame(body,kind,{guest,onExit:()=>closeApp()});if(!minimized)safeFocus(body.querySelector('.rg-grid [tabindex="0"],.rg-grid[tabindex="0"]'));}).catch(()=>{if(v===gameVersion&&body.isConnected)body.textContent='游戏暂时没有加载好，请关闭应用后重试。'});}else renderLaunch(body,active);
    syncDock();refreshWidget();if(focus)safeFocus(body.querySelector('input,button')||controls.lastChild);
   }
   function renderTasks(body){

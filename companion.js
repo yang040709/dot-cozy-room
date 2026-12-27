@@ -25,7 +25,7 @@ export function initImmersive(){
  }
  screenIcon.addEventListener('click',()=>open('screen'));screenButton?.addEventListener('click',()=>open('screen'));webButton?.addEventListener('click',()=>open('web'));exit.addEventListener('click',close);
  document.addEventListener('fullscreenchange',()=>{if(native&&document.fullscreenElement!==scene){native=false;if(immersed)close();}});
- document.addEventListener('keydown',e=>{if(e.key==='Escape'&&immersed){e.preventDefault();close();return}if(roomDoc.classList.contains('notebook-open'))return;if(e.key.toLowerCase()==='f'&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!['INPUT','TEXTAREA','SELECT','BUTTON','A'].includes(e.target?.tagName)){e.preventDefault();if(immersed)close();else open(e.shiftKey?'web':'screen')}});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&immersed){e.preventDefault();close();return}if(roomDoc.matches('.wallpaper-mode,.drawer-open,.object-open,.notebook-open'))return;if(e.key.toLowerCase()==='f'&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!['INPUT','TEXTAREA','SELECT','BUTTON','A'].includes(e.target?.tagName)){e.preventDefault();if(immersed)close();else open(e.shiftKey?'web':'screen')}});
  show(false);roomDoc.dataset.fullscreen='off';
 }
 export function initCompanion(api){

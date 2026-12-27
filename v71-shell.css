@@ -1,0 +1,20 @@
+/* Native top-layer controls: the world never reallocates width for a tool. */
+#room-drawer{position:fixed;inset:0;margin:auto;width:min(90vw,475px);height:fit-content;max-height:min(82dvh,760px);background:linear-gradient(155deg,#fffdf8f9,#f4f0e5f6);color:var(--ink);border:1px solid #fffefa;border-radius:26px;padding:18px;gap:12px;box-shadow:0 22px 78px #29271d41,0 3px 14px #2421181a;scroll-padding:12px}
+#room-drawer::backdrop,.object-dialog::backdrop{background:rgba(36,38,31,.29)}
+#room-drawer .drawer-head{padding:2px 2px 0}#room-drawer .drawer-head .eyebrow{font-size:9px;letter-spacing:.16em;color:#716952}
+#room-drawer button:focus-visible,.object-dialog button:focus-visible{outline:2px solid #446b68;outline-offset:2px}
+#room-drawer .drawer-head .icon,.object-dialog .icon{min-width:44px;min-height:44px}
+#room-drawer .drawer-tabs button{min-height:40px}
+html:not([data-object-menu=desktop]) .object-dialog[open]{position:fixed;inset:0;margin:auto;width:min(90vw,450px);height:fit-content;max-height:min(82dvh,730px);border-radius:24px;padding:18px}
+.wallpaper-card{display:grid;grid-template-columns:1fr auto;align-items:center;gap:9px;padding:12px;border:1px solid #d3d7c9;border-radius:12px;background:#eaf0e0}.wallpaper-card small{display:block;color:#59634f;font-size:11px}.wallpaper-card label{grid-column:1/-1;font-size:12px;color:#536149}
+#wallpaper-layer{position:absolute;inset:0;z-index:300;touch-action:none;outline:none;cursor:none}#wallpaper-layer[hidden]{display:none!important}#wallpaper-layer.show-exit{cursor:default}#wallpaper-leave{position:absolute;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));min-height:46px;padding:8px 15px;background:#fcfaf0ea;border:1px solid #fff9;color:#434b3e;border-radius:16px;opacity:0;pointer-events:none;transition:opacity .16s}#wallpaper-layer.show-exit #wallpaper-leave,#wallpaper-leave:focus-visible{opacity:1;pointer-events:auto}
+.wallpaper-mode .top,.wallpaper-mode .scene-card>:not(#viewport):not(#wallpaper-layer),.wallpaper-mode .room-drawer{display:none!important}.wallpaper-mode .scene-card{position:fixed;inset:0!important;width:100vw!important;height:100dvh!important}
+@media(max-width:760px){#room-drawer,html:not([data-object-menu=desktop]) .object-dialog[open]{inset:auto 0 max(9px,env(safe-area-inset-bottom));width:min(96vw,490px);max-height:80dvh;border-radius:23px;padding:13px}#room-drawer .drawer-tabs button{min-height:42px}.scene-tools #wallpaper-quick{width:38px;height:38px}}
+@media(max-height:470px){#room-drawer,html:not([data-object-menu=desktop]) .object-dialog[open]{inset:0;margin:auto;max-height:93dvh}}
+@media(prefers-reduced-motion:reduce){#wallpaper-leave{transition:none}}
+.oe .ddesk-icon-mines{background:linear-gradient(145deg,#ecf3dc,#a5ceb6)}
+.oe .ddesk-icon-2048{background:linear-gradient(145deg,#fff2c9,#e8b589)}
+.oe .ddesk-gamehost{padding:0;display:block;min-height:0;overflow:auto}
+.ddesk-desktopicons{max-height:calc(100% - 150px);flex-wrap:wrap;align-content:start}
+@media(max-width:620px){.ddesk-desktopicons{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;max-height:none}.oe .ddesk-desktopicons .ddesk-desktopicon{width:100%;min-width:0;min-height:65px;font-size:10px}.ddesk-widget{display:none}.ddesk-workspace{inset:122px 5px 74px}.ddesk-dock{max-width:calc(100% - 10px);gap:3px}.oe .ddesk-dock button{min-width:33px}.ddesk-launcher{max-height:70%;overflow:auto}}
+@media(max-height:520px) and (min-width:621px){.ddesk-desktopicons{display:grid;grid-template-rows:repeat(2,58px);grid-auto-flow:column;gap:4px}.ddesk-workspace{inset:48px 12px 65px 80px}}
