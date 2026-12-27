@@ -16,7 +16,7 @@ export function initImmersive(){
   (prior?.isConnected?prior:screenIcon).focus({preventScroll:true});
  }
  async function open(which){
-  if(immersed||roomDoc.classList.contains('toy-open'))return;const token=++seq;kind=which;prior=document.activeElement;native=false;show(true);exit.focus({preventScroll:true});
+  if(immersed||roomDoc.classList.contains('toy-open')||roomDoc.classList.contains('notebook-open'))return;const token=++seq;kind=which;prior=document.activeElement;native=false;show(true);exit.focus({preventScroll:true});
   if(which==='web'){roomDoc.dataset.fullscreen='web';exit.title='退出网页全屏（Esc）';return;} // Never call native Fullscreen API in the explicit webpage mode.
   roomDoc.dataset.fullscreen='screen-pending';exit.title='退出屏幕全屏（Esc）';
   if(!scene.requestFullscreen||!document.fullscreenEnabled){fallback();return;}
@@ -25,7 +25,7 @@ export function initImmersive(){
  }
  screenIcon.addEventListener('click',()=>open('screen'));screenButton?.addEventListener('click',()=>open('screen'));webButton?.addEventListener('click',()=>open('web'));exit.addEventListener('click',close);
  document.addEventListener('fullscreenchange',()=>{if(native&&document.fullscreenElement!==scene){native=false;if(immersed)close();}});
- document.addEventListener('keydown',e=>{if(e.key==='Escape'&&immersed){e.preventDefault();close();return}if(roomDoc.classList.contains('toy-open'))return;if(e.key.toLowerCase()==='f'&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!['INPUT','TEXTAREA','SELECT','BUTTON','A'].includes(e.target?.tagName)){e.preventDefault();if(immersed)close();else open(e.shiftKey?'web':'screen')}});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&immersed){e.preventDefault();close();return}if(roomDoc.classList.contains('toy-open')||roomDoc.classList.contains('notebook-open'))return;if(e.key.toLowerCase()==='f'&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!['INPUT','TEXTAREA','SELECT','BUTTON','A'].includes(e.target?.tagName)){e.preventDefault();if(immersed)close();else open(e.shiftKey?'web':'screen')}});
  show(false);roomDoc.dataset.fullscreen='off';
 }
 export function initCompanion(api){

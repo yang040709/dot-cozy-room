@@ -3,7 +3,7 @@
 // clearance of the smaller cross-section near Dot's rounded base. Seats/bed
 // have explicit clear approach points and are mounted above, never walked through.
 export const ACTOR_SCALE=.70;
-const R=.49, STEP=.15, LIMIT=[-4.04,4.04,-3.04,3.04];
+const R=.49, STEP=.15, LIMIT=[-4.44,4.04,-3.04,3.04];
 const inflate=(id,x0,x1,z0,z1,p=R)=>({id,x0:x0-p,x1:x1+p,z0:z0-p,z1:z1+p});
 export const baseObstacles=Object.freeze([
  inflate('desk',-3.325,-1.855,-2.54,.50,.37),
@@ -33,7 +33,7 @@ export const PLACES={
  complete:{x:.55,z:.63,yaw:.35,pose:'stand'},
  working:{x:-1.51,z:-1.54,yaw:-Math.PI/2,pose:'sit',anchor:[-1.47,-.61],hip:.82,lift:1.17,seat:'desk'},
  thinking:{x:-1.51,z:-1.54,yaw:-Math.PI/2,pose:'sit',anchor:[-1.47,-.61],hip:.82,lift:1.17,seat:'desk'},
- waiting:{x:-3.98,z:.14,yaw:-Math.PI/2,pose:'stand'},
+ waiting:{x:-3.18,z:1.28,yaw:-Math.PI/2,pose:'stand'},
  waitingLounge:{x:-2.35,z:1.06,yaw:-Math.PI/2,pose:'stand'},
  idle:{x:-3.76,z:-2.03,yaw:Math.PI/2,pose:'sit',anchor:[-3.98,-1.10],hip:.77,lift:1.26,seat:'spare'},
  idleLounge:{x:-3.16,z:1.97,yaw:Math.PI/2,pose:'sit',anchor:[-2.40,1.07],hip:.72,lift:1.24,seat:'sofa'},

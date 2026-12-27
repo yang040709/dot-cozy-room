@@ -13,13 +13,13 @@ function grayPixels(w,h,fn){return imagePixels(w,h,(x,y)=>{const p=fn(x,y);retur
 const smooth=(t)=>t*t*(3-2*t);
 function hash(x,y){let h=(Math.imul(x,374761393)+Math.imul(y,668265263))|0;h=Math.imul(h^(h>>>13),1274126177);return ((h^(h>>>16))>>>0)/4294967295}
 function vnoise(x,y){let ix=Math.floor(x),iy=Math.floor(y),u=smooth(x-ix),v=smooth(y-iy);let a=hash(ix,iy)*(1-u)+hash(ix+1,iy)*u,b=hash(ix,iy+1)*(1-u)+hash(ix+1,iy+1)*u;return a*(1-v)+b*v}
-function textileHeight(renderer){const h=grayPixels(256,256,(x,y)=>{const a=(x%4<2?1:-1),b=(y%4<2?1:-1),cross=((Math.floor(x/4)+Math.floor(y/4))%2?1:-1);return 128+18*(a*b*cross)+9*Math.sin(x*Math.PI/2)+7*Math.sin(y*Math.PI/2)+10*(hash(x,y)-.5)});return texture(h,false,[8,8],renderer)}
+function textileHeight(renderer){const h=grayPixels(512,512,(x,y)=>{const a=(x%4<2?1:-1),b=(y%4<2?1:-1),cross=((Math.floor(x/4)+Math.floor(y/4))%2?1:-1);return 128+18*(a*b*cross)+9*Math.sin(x*Math.PI/2)+7*Math.sin(y*Math.PI/2)+10*(hash(x,y)-.5)});return texture(h,false,[8,8],renderer)}
 function fineNoise(renderer,repeat=[5,5]){return texture(grayPixels(128,128,(x,y)=>118+30*vnoise(x/9,y/9)+15*(hash(x,y)-.5)),false,repeat,renderer)}
-function woodMaterial(renderer,base,vertical=false,finish=.48,trim=false){
- const w=768,h=768,geo=makeCanvas(w,h),rgh=makeCanvas(w,h),height=makeCanvas(w,h),gc=geo.getContext('2d'),rc=rgh.getContext('2d'),hc=height.getContext('2d');
+function woodMaterial(renderer,base,vertical=false,finish=.48,trim=false,res=768){
+ const w=res,h=res,geo=makeCanvas(w,h),rgh=makeCanvas(w,h),height=makeCanvas(w,h),gc=geo.getContext('2d'),rc=rgh.getContext('2d'),hc=height.getContext('2d');
  const gi=gc.createImageData(w,h),ri=rc.createImageData(w,h),hi=hc.createImageData(w,h);const A=gi.data,B=ri.data,C=hi.data;
  for(let py=0,i=0;py<h;py++)for(let px=0;px<w;px++,i+=4){
-  const x=vertical?py:px,y=vertical?px:py;
+  const x=(vertical?py:px)*768/w,y=(vertical?px:py)*768/h;
   // Meandering annual rings, elongated fibres, restrained figuring and fine pores.
   const warp=11*Math.sin(x*.009)+5*Math.sin(x*.027+y*.004)+22*(vnoise(x/190,y/120)-.5);
   const t=y+warp+9*Math.sin((x+y)*.005);
@@ -27,7 +27,7 @@ function woodMaterial(renderer,base,vertical=false,finish=.48,trim=false){
   const grain=Math.sin(t*.42+2.2*Math.sin(x*.011)+4*vnoise(x/180,y/24));
   const pore=Math.pow(Math.abs(Math.sin(t*1.20+x*.0007)),9);
   const fine=vnoise(x/90,y/3)*2-1;
-  const knotX=x-w*.68,knotY=y-h*.32,knot=Math.exp(-(knotX*knotX/16000+knotY*knotY/1100));
+  const knotX=x-768*.68,knotY=y-768*.32,knot=Math.exp(-(knotX*knotX/16000+knotY*knotY/1100));
   const fig=8*Math.sin(Math.sqrt(knotX*knotX*.03+knotY*knotY)*.49)*knot;
   const coarse=(vnoise(x/220,y/95)-.5)*18;
   const f=(broad*5+grain*4-pore*10+fine*7+fig+coarse+(hash(px,py)-.5)*2)*(trim?.74:1);
@@ -73,7 +73,7 @@ function clothPattern(renderer) {
 }
 function plaid(renderer){const cv=makeCanvas(512,512),c=cv.getContext('2d');c.fillStyle='#89888c';c.fillRect(0,0,512,512);for(let n=0;n<5;n++){c.fillStyle='rgba(224,218,209,.36)';c.fillRect(n*102,0,3,512);c.fillRect(0,n*102,512,3);c.fillStyle='rgba(216,210,204,.13)';c.fillRect(n*102+12,0,1,512);c.fillRect(0,n*102+12,512,1)}return texture(cv,true,[1,1],renderer)}
 function curtainPattern(renderer){
- const cv=makeCanvas(1024,1024),c=cv.getContext('2d');let bands=[['#65594d',0,.13],['#ccb9a1',.13,.31],['#8f6d5d',.31,.47],['#ded0b4',.47,.78],['#937563',.78,.90],['#c8b99e',.90,1]];bands.forEach(([co,a,b])=>{c.fillStyle=co;c.fillRect(0,a*1024,1024,(b-a)*1024)});
+ const cv=makeCanvas(1536,1536),c=cv.getContext('2d');c.scale(1.5,1.5);let bands=[['#65594d',0,.13],['#ccb9a1',.13,.31],['#8f6d5d',.31,.47],['#ded0b4',.47,.78],['#937563',.78,.90],['#c8b99e',.90,1]];bands.forEach(([co,a,b])=>{c.fillStyle=co;c.fillRect(0,a*1024,1024,(b-a)*1024)});
  // Slightly embroidered horizontal bands, irregular weave/micro vertical threads.
  for(const y of [85,399,866]){for(let i=0;i<15;i++){const x=i*72+10;c.strokeStyle='rgba(217,193,157,.23)';c.lineWidth=1.8;c.beginPath();c.ellipse(x,y,21,11,0,0,TAU);c.stroke();c.beginPath();c.moveTo(x-29,y);c.bezierCurveTo(x-12,y-22,x+14,y+18,x+30,y);c.stroke();c.beginPath();c.moveTo(x-27,y+9);c.bezierCurveTo(x-4,y+25,x+9,y-10,x+27,y+9);c.stroke()}}
  for(let x=0;x<1024;x++){c.fillStyle='rgba(255,249,221,'+(rnd()*.10)+')';c.fillRect(x,0,1,1024);if(x%3===0){c.fillStyle='rgba(75,52,38,.037)';c.fillRect(x,0,1,1024)}}for(let y=0;y<1024;y+=3){c.fillStyle='rgba(55,43,32,.04)';c.fillRect(0,y,1024,1)}
@@ -82,14 +82,14 @@ function curtainPattern(renderer){
 }
 export function buildMaterialKit(renderer){
  const weave=textileHeight(renderer),fine=fineNoise(renderer),makeFabric=(c,map=null,rough=.91)=>new THREE.MeshStandardMaterial({color:c,map,roughness:rough,metalness:0,bumpMap:weave,bumpScale:.006,envMapIntensity:.44});
- const dark=woodMaterial(renderer,[108,61,42],false,.58),vertical=woodMaterial(renderer,[113,66,47],true,.57),trim=woodMaterial(renderer,[80,44,31],false,.64,true),oak=woodMaterial(renderer,[181,145,108],true,.66);
+ const dark=woodMaterial(renderer,[108,61,42],false,.58),vertical=woodMaterial(renderer,[113,66,47],true,.57,false,1024),trim=woodMaterial(renderer,[80,44,31],false,.64,true),oak=woodMaterial(renderer,[181,145,108],true,.66,false,1280);
  const floral=makeFabric(0xffffff,clothPattern(renderer),.86);floral.side=THREE.DoubleSide;const mattress=makeFabric(0xffffff,plaid(renderer),.94),curtain=makeFabric(0xffffff,curtainPattern(renderer),.88);curtain.side=THREE.DoubleSide;curtain.bumpScale=.009;
  const wall=new THREE.MeshStandardMaterial({color:'#deded9',roughness:.96,metalness:0,bumpMap:fine,bumpScale:.010,envMapIntensity:.26});
  const brass=new THREE.MeshStandardMaterial({color:'#c0a06b',roughness:.35,metalness:.64,envMapIntensity:1.08});
  const chrome=new THREE.MeshStandardMaterial({color:'#b5bbb7',roughness:.29,metalness:.79,envMapIntensity:1.05});
  const mirror=new THREE.MeshStandardMaterial({color:'#d5dfd8',roughness:.15,metalness:.96,envMapIntensity:1.15});
  const plastic=new THREE.MeshPhysicalMaterial({color:'#a7bda9',roughness:.44,metalness:0,clearcoat:.22,clearcoatRoughness:.32,envMapIntensity:.8});
- const chairFabric=makeFabric(0x394346,null,.86),pillow=makeFabric(0xe7e3d8,null,.94),deskMat=new THREE.MeshStandardMaterial({color:'#876d58',roughness:.92,bumpMap:weave,bumpScale:.007});
+ const chairFabric=makeFabric(0x394346,null,.86),pillow=makeFabric(0xe7e3d8,null,.94);const deskCanvas=makeCanvas(1024,1024),dc=deskCanvas.getContext('2d');dc.fillStyle='#927765';dc.fillRect(0,0,1024,1024);dc.strokeStyle='#745f50';dc.lineWidth=7;dc.strokeRect(11,11,1002,1002);dc.strokeStyle='rgba(225,207,185,.42)';dc.lineWidth=2;dc.setLineDash([3,6]);dc.strokeRect(19,19,986,986);dc.setLineDash([]);for(let y=0;y<1024;y+=3){dc.fillStyle='rgba(56,42,34,.035)';dc.fillRect(0,y,1024,1)}const deskMat=new THREE.MeshStandardMaterial({map:texture(deskCanvas,true,[1,1],renderer),roughness:.92,bumpMap:weave,bumpScale:.005});
  const clay=(c)=>new THREE.MeshPhysicalMaterial({color:c,roughness:.72,metalness:0,sheen:.19,sheenColor:0xffffff,sheenRoughness:1,clearcoat:.07,clearcoatRoughness:.7,envMapIntensity:.72});
  return {dark,vertical,trim,oak,tile:tileMaterial(renderer),floral,mattress,curtain,wall,brass,chrome,mirror,plastic,chairFabric,pillow,deskMat,clay,makeFabric}
 }
@@ -108,8 +108,8 @@ export function buildEnvironment(renderer){
  return result
 }
 function contactCanvas(isOptional=false){
- const cv=makeCanvas(1024,806),c=cv.getContext('2d'),W=9.14,D=7.2,sx=1024/W,sz=806/D;const rgb='54,40,29';
- const shadow=(x,z,w,d,a,angle=0)=>{c.save();c.translate((x/W+.5)*1024,(z/D+.5)*806);c.rotate(angle);c.scale(w*sx/2,d*sz/2);const g=c.createRadialGradient(0,0,.09,0,0,1);g.addColorStop(0,'rgba('+rgb+','+a+')');g.addColorStop(.42,'rgba('+rgb+','+a*.68+')');g.addColorStop(.72,'rgba('+rgb+','+a*.21+')');g.addColorStop(1,'rgba('+rgb+',0)');c.fillStyle=g;c.fillRect(-1,-1,2,2);c.restore()};
+ const cv=makeCanvas(1024,806),c=cv.getContext('2d'),W=9.54,D=7.2,sx=1024/W,sz=806/D;const rgb='54,40,29';
+ const shadow=(x,z,w,d,a,angle=0)=>{c.save();c.translate(((x+.20)/W+.5)*1024,(z/D+.5)*806);c.rotate(angle);c.scale(w*sx/2,d*sz/2);const g=c.createRadialGradient(0,0,.09,0,0,1);g.addColorStop(0,'rgba('+rgb+','+a+')');g.addColorStop(.42,'rgba('+rgb+','+a*.68+')');g.addColorStop(.72,'rgba('+rgb+','+a*.21+')');g.addColorStop(1,'rgba('+rgb+',0)');c.fillStyle=g;c.fillRect(-1,-1,2,2);c.restore()};
  const footprint=(x,z,w,d,a)=>{shadow(x,z,w*1.29,d*1.42,a*.58);shadow(x,z,w*1.06,d*1.14,a*.78);};
  if(!isOptional){
   // Wall-edge ambient occlusion gets softer into the open room.
@@ -117,12 +117,12 @@ function contactCanvas(isOptional=false){
   for(const [x,a] of [[0,50],[1024,974]]){const g=c.createLinearGradient(x,0,a,0);g.addColorStop(0,'rgba('+rgb+',.23)');g.addColorStop(1,'rgba('+rgb+',0)');c.fillStyle=g;c.fillRect(Math.min(x,a),0,Math.abs(x-a),806)}
   footprint(-3.55,-3.04,1.65,1.0,.62);footprint(-1.86,-3.17,1.79,.81,.63);footprint(.45,-2.99,2.87,1.0,.65);footprint(3.30,-1.63,2.40,3.68,.59);
   shadow(-2.59,-1.02,1.8,3.2,.16);for(const x of [-3.21,-1.97])for(const z of [-2.39,.35])shadow(x,z,.36,.38,.59);
-  shadow(-1.49,-1.54,1.07,1.05,.45);shadow(-.69,-2.30,.50,.52,.44);shadow(-3.95,-2.03,.9,.84,.34);shadow(-4.12,-2.56,.62,.5,.39);
+  shadow(-1.31,-1.54,1.07,1.05,.45);shadow(-.69,-2.30,.50,.52,.44);shadow(-3.95,-2.03,.9,.84,.34);shadow(-4.12,-2.56,.62,.5,.39);
   footprint(-.76,3.15,.92,.52,.48);shadow(1.28,3.13,.75,.4,.48,.18);shadow(2.04,3.13,.75,.4,.48,.38);shadow(-4.28,3.11,.55,.42,.38);shadow(-4.06,3.22,.54,.50,.36);shadow(-3.45,.75,.38,.38,.36)
  }else{footprint(-3.42,1.97,.90,2.22,.47);shadow(-2.16,1.99,1.13,.88,.40);footprint(-2.07,3.25,.64,.64,.43);shadow(-3.94,.76,.48,.48,.32)}
  return cv
 }
-export function contactFloor(renderer,optional=false){const tex=texture(contactCanvas(optional),true,[1,1],renderer);tex.wrapS=tex.wrapT=THREE.ClampToEdgeWrapping;const mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,opacity:.88,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});const o=new THREE.Mesh(new THREE.PlaneGeometry(9.14,7.2),mat);o.rotation.x=-Math.PI/2;o.position.y=.019+(optional?.002:0);o.renderOrder=2;return o}
+export function contactFloor(renderer,optional=false){const tex=texture(contactCanvas(optional),true,[1,1],renderer);tex.wrapS=tex.wrapT=THREE.ClampToEdgeWrapping;const mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,opacity:.88,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});const o=new THREE.Mesh(new THREE.PlaneGeometry(9.54,7.2),mat);o.rotation.x=-Math.PI/2;o.position.set(-.20,.019+(optional?.002:0),0);o.renderOrder=2;return o}
 export function contactBlob(renderer){const cv=makeCanvas(128,128),c=cv.getContext('2d'),g=c.createRadialGradient(64,64,5,64,64,63);g.addColorStop(0,'rgba(36,30,23,.44)');g.addColorStop(.45,'rgba(36,30,23,.27)');g.addColorStop(1,'rgba(36,30,23,0)');c.fillStyle=g;c.fillRect(0,0,128,128);const o=new THREE.Mesh(new THREE.PlaneGeometry(.92,.69),new THREE.MeshBasicMaterial({map:texture(cv,true,[1,1],renderer),transparent:true,depthWrite:false,toneMapped:false}));o.rotation.x=-Math.PI/2;o.position.y=.023;o.renderOrder=3;return o}
 export function studioBase(renderer){
  const ground=new THREE.Mesh(new THREE.PlaneGeometry(100,100),new THREE.MeshBasicMaterial({color:'#c8c0b0'}));ground.rotation.x=-Math.PI/2;ground.position.y=-.318;ground.receiveShadow=false;
